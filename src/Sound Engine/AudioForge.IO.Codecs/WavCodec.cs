@@ -55,11 +55,30 @@ public class WavCodec : AudioCodecBase
     /// <param name="stream">The audio stream to write.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     public override async Task WriteAsync(string path, AudioStream stream, CancellationToken cancellationToken = default)
+        => await WriteAsync(path, stream, null, null, null, DitherMode.None, cancellationToken);
+
+    /// <summary>
+    /// Writes an audio stream to WAV with explicit format control: bit depth,
+    /// float/integer PCM, dither, and optional BWF/INFO/extra metadata chunks
+    /// (forensic evidence payloads).
+    /// </summary>
+    /// <param name="metadata">Optional WavMetadata chunks; null for a plain 44-byte header.</param>
+    /// <param name="bitsPerSample">Output bit depth (8/16/24/32). Null uses the stream's depth.</param>
+    /// <param name="isFloat">Write IEEE float32. Null uses the stream's flag.</param>
+    /// <param name="dither">Dither mode for integer output.</param>
+    public async Task WriteAsync(string path, AudioStream stream, WavMetadata? metadata,
+        int? bitsPerSample, bool? isFloat, DitherMode dither,
+        CancellationToken cancellationToken = default)
     {
+        int bits = bitsPerSample ?? stream.BitsPerSample;
+        bool f32 = isFloat ?? stream.IsFloatPcm;
         await Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var writer = new WavWriter(path, stream.SampleRate, stream.Channels, stream.BitsPerSample);
+            using var writer = new WavWriter(path, stream.SampleRate, stream.Channels, bits, f32, metadata)
+            {
+                Dither = dither
+            };
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
