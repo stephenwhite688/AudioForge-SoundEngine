@@ -234,8 +234,8 @@ namespace AudioForge.IO
                 }
                 else
                 {
-                    // Skip unknown chunk
-                    _stream.Seek(chunkSize, SeekOrigin.Current);
+                    // Skip unknown chunk (chunks are padded to even sizes)
+                    _stream.Seek(chunkSize + (chunkSize & 1), SeekOrigin.Current);
                 }
             }
 
@@ -269,10 +269,11 @@ namespace AudioForge.IO
                 throw new NotSupportedException($"WAV format tag {audioFormat} not supported (PCM or IEEE float only).");
             }
 
-            // Skip any extra format data
+            // Skip any extra format data (chunk payload padded to even size)
             if (chunkSize > 16)
             {
-                _stream.Seek(chunkSize - 16, SeekOrigin.Current);
+                long extra = chunkSize - 16;
+                _stream.Seek(extra + (extra & 1), SeekOrigin.Current);
             }
         }
 
