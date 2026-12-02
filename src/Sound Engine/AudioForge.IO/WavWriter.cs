@@ -24,6 +24,10 @@ namespace AudioForge.IO
         private bool _finalized;
         private long _dataSizePosition;
         private long _dataStartPosition;
+        private bool _rf64;
+        private long _ds64RiffSizePos;
+        private long _ds64DataSizePos;
+        private long _ds64SampleCountPos;
         private long _frameCount;
         private int _bitsPerSample;
         private readonly bool _isFloat;
@@ -65,7 +69,8 @@ namespace AudioForge.IO
         /// <param name="bitsPerSample">Bits per sample (8, 16, 24, or 32).</param>
         /// <param name="isFloat">Write IEEE float32 (format tag 3). Forces 32 bits.</param>
         /// <param name="metadata">Optional BWF/INFO/extra chunks written between fmt and data.</param>
-        public WavWriter(string path, int sampleRate, int channels, int bitsPerSample = 16, bool isFloat = false, WavMetadata? metadata = null)
+        /// <param name="rf64">Write RF64 (64-bit) WAV for files exceeding 4 GB.</param>
+        public WavWriter(string path, int sampleRate, int channels, int bitsPerSample = 16, bool isFloat = false, WavMetadata? metadata = null, bool rf64 = false)
         {
             if (string.IsNullOrEmpty(path))
                 throw new ArgumentException("Path cannot be null or empty.", nameof(path));
@@ -73,6 +78,7 @@ namespace AudioForge.IO
             _stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
             _isFloat = isFloat;
             _metadata = metadata;
+            _rf64 = rf64;
             Initialize(sampleRate, channels, isFloat ? 32 : bitsPerSample);
         }
 
@@ -85,7 +91,8 @@ namespace AudioForge.IO
         /// <param name="bitsPerSample">Bits per sample (8, 16, 24, or 32).</param>
         /// <param name="isFloat">Write IEEE float32 (format tag 3). Forces 32 bits.</param>
         /// <param name="metadata">Optional BWF/INFO/extra chunks written between fmt and data.</param>
-        public WavWriter(Stream stream, int sampleRate, int channels, int bitsPerSample = 16, bool isFloat = false, WavMetadata? metadata = null)
+        /// <param name="rf64">Write RF64 (64-bit) WAV for files exceeding 4 GB.</param>
+        public WavWriter(Stream stream, int sampleRate, int channels, int bitsPerSample = 16, bool isFloat = false, WavMetadata? metadata = null, bool rf64 = false)
         {
             if (stream == null)
                 throw new ArgumentNullException(nameof(stream));
@@ -96,6 +103,7 @@ namespace AudioForge.IO
             _stream = stream;
             _isFloat = isFloat;
             _metadata = metadata;
+            _rf64 = rf64;
             Initialize(sampleRate, channels, isFloat ? 32 : bitsPerSample);
         }
 
@@ -195,13 +203,25 @@ namespace AudioForge.IO
             long dataSize = _frameCount * Channels * (_bitsPerSample / 8);
             long riffSize = _dataStartPosition + dataSize - 8;
 
-            // Update RIFF chunk size
-            _stream.Seek(4, SeekOrigin.Begin);
-            _writer.Write((uint)riffSize);
+            if (_rf64)
+            {
+                // Patch the ds64 64-bit fields; RIFF and data size fields
+                // stay 0xFFFFFFFF per the RF64 spec.
+                _stream.Seek(_ds64RiffSizePos, SeekOrigin.Begin);
+                _writer.Write((ulong)riffSize);
+                _writer.Write((ulong)dataSize);
+                _writer.Write((ulong)_frameCount);
+            }
+            else
+            {
+                // Update RIFF chunk size
+                _stream.Seek(4, SeekOrigin.Begin);
+                _writer.Write((uint)riffSize);
 
-            // Update data chunk size
-            _stream.Seek(_dataSizePosition, SeekOrigin.Begin);
-            _writer.Write((uint)dataSize);
+                // Update data chunk size
+                _stream.Seek(_dataSizePosition, SeekOrigin.Begin);
+                _writer.Write((uint)dataSize);
+            }
 
             // Seek to end of file
             _stream.Seek(0, SeekOrigin.End);
@@ -252,10 +272,24 @@ namespace AudioForge.IO
             int bytesPerSample = _bitsPerSample / 8;
             short audioFormat = (short)(_isFloat ? 3 : 1); // 3 = IEEE float, 1 = PCM
 
-            // RIFF header
-            _writer.Write(Encoding.ASCII.GetBytes("RIFF"));
-            _writer.Write((uint)0); // Placeholder - will be updated in Complete()
+            // RIFF/RF64 header
+            _writer.Write(Encoding.ASCII.GetBytes(_rf64 ? "RF64" : "RIFF"));
+            _writer.Write((uint)0xFFFFFFFF); // RF64: size field is always 0xFFFFFFFF
             _writer.Write(Encoding.ASCII.GetBytes("WAVE"));
+
+            // ds64 chunk (RF64 only): 64-bit riff/data sizes + sample count.
+            if (_rf64)
+            {
+                _writer.Write(Encoding.ASCII.GetBytes("ds64"));
+                _writer.Write((uint)28);
+                _ds64RiffSizePos = _stream.Position;
+                _writer.Write((ulong)0xFFFFFFFFFFFFFFFF); // patched in Complete()
+                _ds64DataSizePos = _stream.Position;
+                _writer.Write((ulong)0xFFFFFFFFFFFFFFFF);
+                _ds64SampleCountPos = _stream.Position;
+                _writer.Write((ulong)0xFFFFFFFFFFFFFFFF);
+                _writer.Write((uint)0); // chunk table length
+            }
 
             // Format chunk
             _writer.Write(Encoding.ASCII.GetBytes("fmt "));
@@ -274,7 +308,7 @@ namespace AudioForge.IO
             // Data chunk
             _writer.Write(Encoding.ASCII.GetBytes("data"));
             _dataSizePosition = _stream.Position;
-            _writer.Write((uint)0); // Placeholder - will be updated in Complete()
+            _writer.Write((uint)(_rf64 ? 0xFFFFFFFF : 0)); // RF64: real size lives in ds64
             _dataStartPosition = _stream.Position;
         }
 

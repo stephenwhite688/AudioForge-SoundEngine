@@ -72,10 +72,15 @@ public class WavCodec : AudioCodecBase
     {
         int bits = bitsPerSample ?? stream.BitsPerSample;
         bool f32 = isFloat ?? stream.IsFloatPcm;
+        // Auto-upgrade to RF64 when the payload would exceed the 32-bit
+        // RIFF limit (>4 GB). TotalFrames is known for file-backed streams.
+        long bytesPerFrame = stream.Channels * (bits / 8);
+        bool rf64 = stream.TotalFrames > 0
+            && stream.TotalFrames * bytesPerFrame > 0xFFFFFFF0L;
         await Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var writer = new WavWriter(path, stream.SampleRate, stream.Channels, bits, f32, metadata)
+            using var writer = new WavWriter(path, stream.SampleRate, stream.Channels, bits, f32, metadata, rf64)
             {
                 Dither = dither
             };
