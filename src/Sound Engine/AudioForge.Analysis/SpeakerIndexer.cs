@@ -186,6 +186,60 @@ public static class SpeakerIndexer
     }
 
     /// <summary>
+    /// A cluster of segments believed to share a speaker.
+    /// </summary>
+    public sealed class SpeakerCluster
+    {
+        public required int Id { get; init; }
+        public required List<SpeakerSegment> Members { get; init; }
+        /// <summary>Medoid voiceprint (member with min total distance).</summary>
+        public required Voiceprint Centroid { get; init; }
+        public double TotalDurationSeconds => Members.Sum(m => m.Print.DurationSeconds);
+    }
+
+    /// <summary>
+    /// Agglomerative clustering of indexed segments by voiceprint distance —
+    /// estimates "how many distinct voices" without any ML model. Threshold
+    /// ~0.35 is conservative (under-merges rather than false-merges).
+    /// </summary>
+    public static List<SpeakerCluster> Cluster(
+        IReadOnlyList<SpeakerSegment> index, double threshold = 0.35)
+    {
+        var clusters = new List<List<SpeakerSegment>>();
+        foreach (var seg in index.OrderBy(s => s.Print.StartSeconds))
+        {
+            // Join the nearest cluster whose centroid is within threshold.
+            int best = -1; double bestD = threshold;
+            for (int i = 0; i < clusters.Count; i++)
+            {
+                var cent = CentroidOf(clusters[i]);
+                double d = Distance(cent, seg.Print);
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            if (best >= 0) clusters[best].Add(seg);
+            else clusters.Add(new List<SpeakerSegment> { seg });
+        }
+        return clusters.Select((members, i) => new SpeakerCluster
+        {
+            Id = i,
+            Members = members,
+            Centroid = CentroidOf(members),
+        }).ToList();
+    }
+
+    private static Voiceprint CentroidOf(List<SpeakerSegment> members)
+    {
+        // Medoid: member minimising total distance to the others.
+        Voiceprint? best = null; double bestSum = double.MaxValue;
+        foreach (var m in members)
+        {
+            double sum = members.Where(o => o != m).Sum(o => Distance(m.Print, o.Print));
+            if (sum < bestSum) { bestSum = sum; best = m.Print; }
+        }
+        return best!;
+    }
+
+    /// <summary>
     /// Ranks indexed segments by similarity to an enrolment voiceprint —
     /// the "find where else this voice speaks" query.
     /// </summary>
