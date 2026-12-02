@@ -9,7 +9,7 @@ Legend: **[DONE]** shipped · **[NOW]** active work · **[NEXT]** queued ·
 
 ---
 
-## Track A — Cryptographic Provenance & Audit Trail **[NEXT]**
+## Track A — Cryptographic Provenance & Audit Trail **[DONE]**
 
 Bit-level integrity proof for court (UK FSR codes, SWGDE, ISO 17025).
 
@@ -19,7 +19,7 @@ Bit-level integrity proof for court (UK FSR codes, SWGDE, ISO 17025).
 - Prove raw capture was never altered; reproduce processed output bit-for-bit
 - Deterministic seeds captured (incl. TPDF dither RNG state)
 
-## Track B — Structural Debt Paydown **[NEXT — before new features]**
+## Track B — Structural Debt Paydown **[PARTIAL — benchmarks done; consolidation pending]**
 
 Race conditions and dropouts under multi-operator live monitoring.
 
@@ -35,7 +35,7 @@ Race conditions and dropouts under multi-operator live monitoring.
 - Resolve duplicate type names (`AudioBuffer`×2, `EngineNode`×2,
   `MixerNode`×2, `NodeGraph`×2, `AudioEngine`×2)
 
-## Track C — Forensic Blockers **[NEXT]**
+## Track C — Forensic Blockers **[DONE]**
 
 The four gaps that block evidential work.
 
@@ -54,7 +54,7 @@ The four gaps that block evidential work.
    archival; BWF `bext` writing; forensic XML/JSON chunks; extend
    inspection to AMR, G.711/G.729, CCTV MP4/MOV wrappers
 
-## Track D — Beyond-CEDAR: Forensically Safe AI **[LATER]**
+## Track D — Beyond-CEDAR: Forensically Safe AI **[PARTIAL — residual bus + metrics done; heatmaps/enrolment pending]**
 
 Counter the "black-box neural net invented words" courtroom attack.
 
@@ -66,7 +66,7 @@ Counter the "black-box neural net invented words" courtroom attack.
 - Target speaker enrollment: analyst marks ~3 s → speaker embedding →
   real-time lock onto that voice only (beyond CEDAR's blind separation)
 
-## Track E — Beyond-CEDAR: Tamper & Authenticity Forensics **[LATER]**
+## Track E — Beyond-CEDAR: Tamper & Authenticity Forensics **[DONE]**
 
 Prove authenticity *before* cleaning — CEDAR can't do this at all.
 
@@ -82,7 +82,7 @@ Prove authenticity *before* cleaning — CEDAR can't do this at all.
 - Micro-edit/splice detection: sliding-window noise-floor variance + HF
   phase coherence → single-sample-level cut detection
 
-## Track F — Advanced Deterministic DSP **[LATER — post-blockers]**
+## Track F — Advanced Deterministic DSP **[PARTIAL — MVDR/WPE/BWext/comb done; CQT retouching pending]**
 
 Outclass CEDAR's core algorithms with modern math, zero GPU.
 
@@ -100,7 +100,7 @@ Outclass CEDAR's core algorithms with modern math, zero GPU.
   20+ harmonics of non-stationary hum (revving engines, generators,
   fluctuating mains) — upgrade over static notches
 
-## Track G — Analyst Workflow & Court Compliance **[LATER]**
+## Track G — Analyst Workflow & Court Compliance **[PARTIAL — event index/hypothesis runner/STOI/dossier done; phonetic search/redaction pending]**
 
 - Phonetic & acoustic event indexing — search hours of audio for words,
   names, gunshots, glass, engines, sirens without transcription
