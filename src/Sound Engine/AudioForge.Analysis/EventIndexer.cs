@@ -32,8 +32,8 @@ public static class EventIndexer
         public int SampleRate { get; init; }
         public int Channels { get; init; }
         public int FrameCount { get; set; }
-        public List<EventEntry> Events { get; } = new();
-        public Dictionary<string, int> CountsByType { get; } = new();
+        public List<EventEntry> Events { get; set; } = new();
+        public Dictionary<string, int> CountsByType { get; set; } = new();
     }
 
     /// <summary>
@@ -262,5 +262,56 @@ public static class EventIndexer
             DurationSeconds = Math.Round(dur, 2),
             Score = Math.Round(Math.Min(1, dur / 5.0), 2),
         });
+    }
+
+    /// <summary>
+    /// Query the index: filter events by type, time window, and optional
+    /// frequency band. Returns matches sorted by time. This is the search
+    /// primitive for no-transcript acoustic exploration ("all transients
+    /// between 10–20 s", "tonal events near 50 Hz").
+    /// </summary>
+    public static IReadOnlyList<EventEntry> Query(
+        EventIndex index,
+        string? type = null,
+        double? minTime = null,
+        double? maxTime = null,
+        double? minFreqHz = null,
+        double? maxFreqHz = null,
+        double minScore = 0)
+    {
+        ArgumentNullException.ThrowIfNull(index);
+        var q = index.Events.AsEnumerable();
+        if (type is not null) q = q.Where(e => string.Equals(e.Type, type, StringComparison.OrdinalIgnoreCase));
+        if (minTime is { } t0) q = q.Where(e => e.TimeSeconds >= t0);
+        if (maxTime is { } t1) q = q.Where(e => e.TimeSeconds <= t1);
+        if (minFreqHz is { } f0) q = q.Where(e => e.FrequencyHz is null || e.FrequencyHz >= f0);
+        if (maxFreqHz is { } f1) q = q.Where(e => e.FrequencyHz is null || e.FrequencyHz <= f1);
+        if (minScore > 0) q = q.Where(e => e.Score >= minScore);
+        return q.OrderBy(e => e.TimeSeconds).ToList();
+    }
+
+    /// <summary>
+    /// Export the index as CSV — one row per event — for spreadsheet review
+    /// or import into case-management systems.
+    /// </summary>
+    public static string ToCsv(EventIndex index)
+    {
+        ArgumentNullException.ThrowIfNull(index);
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("time_s,type,frequency_hz,duration_s,peak_dbfs,score");
+        foreach (var e in index.Events.OrderBy(e => e.TimeSeconds))
+        {
+            sb.Append(e.TimeSeconds.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+              .Append(e.Type).Append(',')
+              .Append(e.FrequencyHz?.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) ?? "")
+              .Append(',')
+              .Append(e.DurationSeconds?.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? "")
+              .Append(',')
+              .Append(e.PeakDbfs?.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) ?? "")
+              .Append(',')
+              .Append(e.Score.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))
+              .AppendLine();
+        }
+        return sb.ToString();
     }
 }
