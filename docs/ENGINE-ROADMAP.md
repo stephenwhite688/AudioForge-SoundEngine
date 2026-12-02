@@ -86,7 +86,7 @@ Prove authenticity *before* cleaning — CEDAR can't do this at all.
 
 Outclass CEDAR's core algorithms with modern math, zero GPU.
 
-- **Multi-resolution / Constant-Q spectral retouching** — CQT or
+- **Multi-resolution / Constant-Q spectral retouching** — CQT analyzer **[DONE]** + CQT-guided tone-notch processor **[DONE]**; full multi-res STFT retouching pending — CQT or
   multi-res STFT: surgical transient clicks AND narrow LF hum in one view
   without smearing formants (beats Retouch's fixed-window trade-off)
 - **Adaptive beamforming** — MVDR / GSC on the N-channel bus: steer a
