@@ -106,7 +106,10 @@ public class WasapiDeviceManager : IAudioDeviceManager
         };
         
         _wasapiOut.Init(_bufferedWaveProvider);
-        _wasapiOut.Volume = _volume; // Set initial volume
+        // Do NOT touch _wasapiOut.Volume here: NAudio maps it to the WASAPI
+        // session volume, so forcing 1.0 overrides whatever level the user
+        // (or Windows) had set for this app. The Volume property still
+        // applies on explicit change; initial playback inherits the session.
         _wasapiOut.Play();
         _run = true;
         _writeCount = 0;
